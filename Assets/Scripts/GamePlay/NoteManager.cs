@@ -390,7 +390,7 @@ public class NoteManager : MonoBehaviour
             return 0;
         }
 
-        //分岐の接続点は親slideの中間ノーツとして判定するので、こちらでは判定も表示もしない
+        //分岐の接続点は親slideの中間・始点・終点として判定するので、こちらでは判定も表示もしない（親の点が判定なしなら、どちらでも判定しない）
         bool isBranch = note.parentId != null && note.parentMidId != null;
         bool startIsShared = isBranch && note.branchType == "end";
         bool endIsShared = isBranch && note.branchType == "start";
@@ -418,7 +418,7 @@ public class NoteManager : MonoBehaviour
                 checkpointTimes.Add(ExpectedTime(checkpointTicks[next++]));
             }
 
-            //終点ノーツを出すか。分岐の終点が親の中間につながる場合、なくした終点、判定なしの中間は出さない
+            //終点ノーツを出すか。分岐の終点が親につながる場合、なくした終点、判定なしの中間は出さない
             bool showEnd = isLast ? !endHidden : !section.to.noJudge;
 
             GameObject obj = Instantiate(LongNotePrefab);
@@ -439,7 +439,7 @@ public class NoteManager : MonoBehaviour
     //間隔は判定点ごとにその位置のBPMで決めるので、途中でBPMが変わると次の判定から間隔が変わる
     //判定なしの中間（noJudge）は判定点にせず、間隔も数え直さない（始点と終点の間の空間として扱う。エディタのgetSlideJudgePointsと同じ）
     //なくした始点（noJudge）は判定点にしないが、間隔はそこから数える（エディタのgetSlideJudgePointsと同じ）
-    //includeEnd: 終点に判定点を置くか（分岐の終点が親の中間につながる場合と、なくした終点はfalse）
+    //includeEnd: 終点に判定点を置くか（分岐の終点が親につながる場合と、なくした終点はfalse）
     private List<float> SlideCheckpointTicks(List<SlideSection> sections, bool includeEnd)
     {
         var ticks = new List<float>();

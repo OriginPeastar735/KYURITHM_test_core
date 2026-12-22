@@ -15,8 +15,8 @@ public class ChartNoteData
     public int denominator;//拍子変更線の拍子の分母（3/4 の 4）
     public List<SlideSection> sections;//slideのセクション（slideのみ）
 
-    //slideの分岐。親slideの中間ノーツ(parentMidId)につながっている。
-    //branchTypeが"end"なら始点が、"start"なら終点が親の中間ノーツと同じ位置になる
+    //slideの分岐。親slideの中間ノーツ(parentMidId)か、始点・終点（parentMidIdが"start" / "end"）につながっている。
+    //branchTypeが"end"なら始点が、"start"なら終点が親のその点と同じ位置になる
     //idはエディタ上で数値にも文字列にもなるのでobjectで受け取る
     public object parentId;
     public object parentMidId;
