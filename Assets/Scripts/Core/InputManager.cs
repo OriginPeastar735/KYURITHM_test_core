@@ -104,16 +104,22 @@ public class InputManager : MonoBehaviour
         {
             instance = this;
         }
+        //プレビュー（WebGL版・Unityエディタで試すとき）はキーボードだけ。コントローラーを探さない（WebGLはシリアル通信もスレッドも使えない）
+        if (PlaySession.IsPreview) source = InputSource.Keyboard;
     }
 
     void Update()
     {
-        if (Input.GetKeyDown(switchKey))
+        //運営用のキーは筐体のためのもの。プレビューでは使わない（Playシーンしかなく、F12で戻る先もない）
+        if (!PlaySession.IsPreview)
         {
-            SetSource((InputSource)(((int)source + 1) % 3));
+            if (Input.GetKeyDown(switchKey))
+            {
+                SetSource((InputSource)(((int)source + 1) % 3));
+            }
+            if (Input.GetKeyDown(resetKey)) ResetStuckSensors();
+            if (Input.GetKeyDown(skipKey)) SceneLoader.ReturnToTitle();
         }
-        if (Input.GetKeyDown(resetKey)) ResetStuckSensors();
-        if (Input.GetKeyDown(skipKey)) SceneLoader.ReturnToTitle();
         ShowConnectionNotices();
 
         //前のフレームの押下状態を残してから、このフレームの状態を読み直す
@@ -122,8 +128,16 @@ public class InputManager : MonoBehaviour
         Array.Clear(laneHeld, 0, LaneCount);
 
         //押した瞬間(laneDown)と押した時刻はそれぞれの中で記録する
-        if (UseController) ReadController();
-        if (UseKeyboard) ReadKeyboard();
+        //プレビューのオートは、センサーやキーの代わりにノーツのちょうどの時刻に押したことにする（判定は普段と同じ処理を通る）
+        if (PlaySession.IsPreview && PreviewBridge.IsAuto)
+        {
+            PreviewAutoPlay.Fill(this);
+        }
+        else
+        {
+            if (UseController) ReadController();
+            if (UseKeyboard) ReadKeyboard();
+        }
 
         //フレームの間に押して離した場合も、離した瞬間として扱う
         for (int i = 0; i < LaneCount; i++)
@@ -205,13 +219,29 @@ public class InputManager : MonoBehaviour
         Array.Copy(keyHeld, prevKeyHeld, LaneCount);
         Array.Clear(keyHeld, 0, LaneCount);
 
-        for (int k = 0; k < testKeys.Length; k++)
+        var previewKeys = PlaySession.IsPreview ? PreviewBridge.KeyboardKeys : null;
+        if (previewKeys != null)
         {
-            if (!Input.GetKey(testKeys[k])) continue;
-            for (int j = 0; j < lanesPerKey; j++)
+            //プレビューのテストプレイは、エディタで決めたキーと受け持つレーン（分割数4 / 8 / 16）
+            foreach (PreviewBridge.LaneKey key in previewKeys)
             {
-                int lane = k * lanesPerKey + j;
-                if (lane < LaneCount) keyHeld[lane] = true;
+                if (!Input.GetKey(key.keyCode) || PreviewBridge.IsRetryChord(key.keyCode)) continue;
+                for (int lane = key.firstLane; lane < key.firstLane + key.laneCount && lane < LaneCount; lane++)
+                {
+                    if (lane >= 0) keyHeld[lane] = true;
+                }
+            }
+        }
+        else
+        {
+            for (int k = 0; k < testKeys.Length; k++)
+            {
+                if (!Input.GetKey(testKeys[k])) continue;
+                for (int j = 0; j < lanesPerKey; j++)
+                {
+                    int lane = k * lanesPerKey + j;
+                    if (lane < LaneCount) keyHeld[lane] = true;
+                }
             }
         }
 
@@ -228,6 +258,24 @@ public class InputManager : MonoBehaviour
         if (laneDown[lane]) return;
         laneDown[lane] = true;
         laneDownTimestamp[lane] = timestamp;
+    }
+
+    //プレビューのオート（PreviewAutoPlay）用。範囲[lane, lane+width)を、時刻timestampに押したことにする
+    public void AutoPress(int lane, int width, long timestamp)
+    {
+        int end = Mathf.Min(LaneCount, lane + width);
+        for (int i = Mathf.Max(0, lane); i < end; i++)
+        {
+            MarkDown(i, timestamp);
+            laneHeld[i] = true;
+        }
+    }
+
+    //プレビューのオート用。範囲[lane, lane+width)を押し続けていることにする（hold・slide）
+    public void AutoHold(int lane, int width)
+    {
+        int end = Mathf.Min(LaneCount, lane + width);
+        for (int i = Mathf.Max(0, lane); i < end; i++) laneHeld[i] = true;
     }
 
     //ノーツの範囲[lane, lane+width)のどこかがこのフレームで押されたか

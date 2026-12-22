@@ -2,11 +2,12 @@
 paths:
   - "Assets/Scripts/GamePlay/**"
   - "Assets/Scripts/Core/SongLibrary.cs"
+  - "Assets/Scripts/Core/PreviewBridge.cs"
   - "Assets/Resources/**/*.json"
 ---
 # 譜面エディタと合わせておくもの
 
-譜面エディタ（別リポジトリ `C:\Users\tsuku\WebSite\KYURITHM-ChartEditor`、エディタ本体は `templates/index.html`）の出力 JSON をゲームがそのまま読む。JSON の形式（`meta` と `notes`、1小節 = 1920tick、1拍 = 480tick、`lane` 0〜31 と `width`）はエディタの出力が正。
+譜面エディタ（別リポジトリ `C:\Users\tsuku\WebSite\KYURITHM-ChartEditor`、エディタ本体は `index.html`。GitHub Pages で公開）の出力 JSON をゲームがそのまま読む。JSON の形式（`meta` と `notes`、1小節 = 1920tick、1拍 = 480tick、`lane` 0〜31 と `width`）はエディタの出力が正。
 
 次をゲームとエディタでそろえる。**どちらかを変えたら、もう一方と、エディタの `SPEC` コマンドの説明（`NOTE_SPECS`）も直す。**
 
@@ -17,5 +18,6 @@ paths:
 - BPM 変更の扱い（ノーツが来る秒だけが変わり、流れる速さは一定）
 - 拍子変更の扱い（線の位置から新しい小節が始まる。小節線の位置だけが変わる。エディタの `forEachBar` とゲームの `NoteManager.BarStartTicks`）
 - ノーツの見た目（色・太さ・角の丸み・縁。エディタの `NOTE_COLORS` / `NOTE_STYLE` とゲームのマテリアル・`NoteManager`）とノーツ音（エディタの `NOTE_VOICES` とゲームの `TapSound`）
+- プレビューのやりとり（エディタの `js/preview.js` の先頭の決まりと、ゲームの `PreviewBridge`。指示の JSON・設定の形・知らせの種類）。譜面の形を変えたら、エディタの `PREVIEW_CHART_FORMAT` とゲームの `PreviewBridge.ChartFormat` を一緒に上げる
 
 エディタを直すときは、そのリポジトリの `CLAUDE.md` に従う（push すると公開中のサイトが変わる）。このリポジトリにエディタのコピーを持ち込まない。

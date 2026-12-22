@@ -1,0 +1,6 @@
+<!-- WebGL版（IL2CPP）で、JSONから作る型（譜面・プレビューの指示）がコードの削減で消えないようにする -->
+<linker>
+  <assembly fullname="Assembly-CSharp" preserve="all"/>
+  <assembly fullname="Newtonsoft.Json" preserve="all"/>
+  <assembly fullname="UnityEngine.WebGLModule"><type fullname="UnityEngine.WebGLInput" preserve="all"/></assembly><!-- PreviewBridge が名前で探す -->
+</linker>

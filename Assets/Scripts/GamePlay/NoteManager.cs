@@ -461,6 +461,33 @@ public class NoteManager : MonoBehaviour
         return startTime + TickToTime(tick);
     }
 
+    //プレビューで途中から始めるとき、開始位置のtickが曲の何秒目か（LoadChartの後に呼ぶ）
+    //曲頭より前は基本BPMで数える（PlayTimeToTickと同じ）
+    public float ExpectedTimeOfTick(float tick)
+    {
+        if (tick < 0f && bpmTimeline.Count > 0) return startTime + tick / (bpmTimeline[0].bpm * 8f);
+        return ExpectedTime(tick);
+    }
+
+    //曲の再生時間がtickでどこか（TickToTimeの逆。プレビューでエディタに今の位置を知らせるのに使う）
+    //曲頭より前は基本BPMでマイナスのtickにする
+    public float PlayTimeToTick(float playTime)
+    {
+        if (bpmTimeline.Count == 0) return 0f;
+        float time = playTime - startTime;
+        if (time <= 0f) return time * bpmTimeline[0].bpm * 8f;
+        float elapsed = 0f;
+        for (int i = 0; i < bpmTimeline.Count; i++)
+        {
+            float ticksPerSec = bpmTimeline[i].bpm * 8f;
+            bool isLast = i == bpmTimeline.Count - 1;
+            float span = isLast ? float.PositiveInfinity : (bpmTimeline[i + 1].tick - bpmTimeline[i].tick) / ticksPerSec;
+            if (time <= elapsed + span) return bpmTimeline[i].tick + (time - elapsed) * ticksPerSec;
+            elapsed += span;
+        }
+        return 0f;
+    }
+
     // ノーツを流す位置（基本BPMでの小節数）。時刻に比例するので、BPM変更があっても一定の速さで流れる
     private float DisplayBar(float expectedTime)
     {

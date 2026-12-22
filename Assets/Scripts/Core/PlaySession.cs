@@ -42,6 +42,10 @@ public static class PlaySession
         return true;
     }
 
+    //譜面エディタのプレビュー（WebGL版、またはUnityエディタの「プレビュー → エディタで試す」）で動いているか
+    //Playシーンだけを使い、譜面と曲はPreviewBridgeから受け取る。リザルトに進まず、スコアも保存しない（EndSessionでは戻さない）
+    public static bool IsPreview;
+
     // Opening → Play
     public static bool IsTutorial;//チュートリアル中。Playシーンで譜面と曲の代わりにTutorialが練習用のノーツを流す。終わったら選曲画面へ
     public static PlayPreset SettingsBeforeTutorial;//チュートリアルを始める前の設定。チュートリアル中は初心者向けの設定にし、終わったらこれに戻す

@@ -57,6 +57,11 @@ public class GameManager : MonoBehaviour
             //ノーツは練習ごとにTutorialが流す。スコアの計算に使う総ノーツ数もTutorialが全練習の合計を入れる
             gameObject.AddComponent<Tutorial>();
         }
+        else if (PlaySession.IsPreview)
+        {
+            //プレビューはエディタから譜面が届いてから始める（届くまではノーツも曲もない）
+            if (PreviewBridge.Current != null) StartPreviewChart(PreviewBridge.Current);
+        }
         else
         {
             StartChart();
@@ -70,7 +75,7 @@ public class GameManager : MonoBehaviour
         Vector2 offset = comboOffset + ComboPositionShift();
         ComboText.rectTransform.anchoredPosition += offset;
         if (comboLabel != null) comboLabel.anchoredPosition += offset;
-        if (!isTutorial) BuildSongInfo();
+        if (!isTutorial && !PlaySession.IsPreview) BuildSongInfo();//プレビュー（WebGL版）はパソコンのフォントを使えないので曲名を出さない
 
         if (PlaySession.ShowFastLate) FastLateDisplay.Create(ComboText, fastLateOffset, fastLateFontSize);
         //「表示しない」でもFAST/LATEは出すので、複製し終えてから隠す
@@ -82,6 +87,28 @@ public class GameManager : MonoBehaviour
         if (PlaySession.TapSound) TapSound.Create();
         JudgeTextDisplay.Create(ComboText.font);
         ApplyBackgroundBrightness();
+        if (PlaySession.IsPreview)
+        {
+            FitScreenCanvasesToWindow();
+            ScoreText.gameObject.SetActive(false);//途中から始めるとスコアの基準が変わるので出さない
+        }
+    }
+
+    //プレビュー: シーンに置いた画面のCanvas（スコアなど）は、画面の大きさに関係なく同じピクセル数で出す設定（Constant Pixel Size）
+    //筐体の画面（1920x1080）ではちょうどよいが、エディタに埋め込んだ小さな画面では文字だけが大きく見えるので、画面の大きさに合わせて縮める
+    //筐体の見た目は変えない（プレビューのときだけ。1920x1080のときは今と同じ大きさ）
+    void FitScreenCanvasesToWindow()
+    {
+        foreach (CanvasScaler scaler in FindObjectsByType<CanvasScaler>(FindObjectsSortMode.None))
+        {
+            if (scaler.uiScaleMode != CanvasScaler.ScaleMode.ConstantPixelSize) continue;
+            Canvas canvas = scaler.GetComponent<Canvas>();
+            if (canvas == null || canvas.renderMode == RenderMode.WorldSpace) continue;
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(UIUtil.RefWidth, UIUtil.RefHeight);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 1f;//高さ基準（横長の画面で、上下に収まるように）
+        }
     }
 
     void StartChart()
@@ -97,6 +124,20 @@ public class GameManager : MonoBehaviour
         //待ち始めに1本目の小節線が壁から見え始めるよう、ノーツが流れてくる秒数も足す
         NoteManager notes = NoteManager.instance;
         MusicManager.instance.SetStartDelay(notes.TravelSeconds + notes.LeadInSeconds);
+    }
+
+    //プレビュー: エディタから届いた譜面を、開始位置（startTick）のleadInTicks手前から流す
+    //曲と小節線は手前から流れ、ノーツは開始位置より後ろだけ（前のノーツはPreviewBridgeが取り除いてある）
+    void StartPreviewChart(PreviewRequest request)
+    {
+        chartId = "preview";
+        NoteManager notes = NoteManager.instance;
+        notes.LoadChart(request.chart, "preview");
+        totalCombo = notes.totalCombo;
+
+        float fromTick = request.startTick - Mathf.Max(0f, request.leadInTicks);
+        MusicManager.instance.SetStartPosition(notes.ExpectedTimeOfTick(fromTick));
+        MusicManager.instance.SetStartDelay(notes.TravelSeconds);//最初の小節線が壁から見え始めるまで待つ
     }
 
     //コンボの数字の上にある「COMBO」の文字（シーンでは数字と同じ親の別オブジェクト）。数字と一緒に動かす・隠す
@@ -213,6 +254,12 @@ public class GameManager : MonoBehaviour
         if (!isFinished && finished)
         {
             isFinished = true;
+            //プレビューはリザルトを出さず、スコアも保存しない。終わったことだけエディタに知らせる
+            if (PlaySession.IsPreview)
+            {
+                PreviewBridge.NotifyEnded();
+                return;
+            }
             int previousBest = HighScoreStore.Get(chartId);
             bool hasPlayed = HighScoreStore.Has(chartId);
             TrackResult result = CreateTrackResult();
