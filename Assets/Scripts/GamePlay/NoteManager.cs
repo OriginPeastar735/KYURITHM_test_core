@@ -378,6 +378,7 @@ public class NoteManager : MonoBehaviour
 
     //slideはセクションごとに1つのLongNoteとして生成する。戻り値は判定の回数
     //ノーツ数 = 始点 + 中間（判定なしの中間は数えない） + 一定間隔判定 + 終点（エディタのSPEC SLIDEと同じ数え方）
+    //なくした始点・終点（noJudge）と分岐の接続点は数えない
     //countOnly: 数えるだけで生成しない
     private int CreateSlide(ChartNoteData note, bool countOnly)
     {
@@ -393,10 +394,13 @@ public class NoteManager : MonoBehaviour
         bool isBranch = note.parentId != null && note.parentMidId != null;
         bool startIsShared = isBranch && note.branchType == "end";
         bool endIsShared = isBranch && note.branchType == "start";
+        //なくした始点・終点（noJudge）も、分岐の接続点と同じく判定も表示もしない（重ねたHOLDから押したまま入る・抜けるため）
+        bool startHidden = startIsShared || sections[0].from.noJudge;
+        bool endHidden = endIsShared || sections[sections.Count - 1].to.noJudge;
 
         //判定点はslide全体で決めてから、各セクションに振り分ける（判定なしの中間をまたいで間隔が続くため）
-        List<float> checkpointTicks = SlideCheckpointTicks(sections, !endIsShared);
-        int count = (startIsShared ? 0 : 1) + checkpointTicks.Count;//始点のタップ判定 + 判定点
+        List<float> checkpointTicks = SlideCheckpointTicks(sections, !endHidden);
+        int count = (startHidden ? 0 : 1) + checkpointTicks.Count;//始点のタップ判定 + 判定点
         if (countOnly) return count;
 
         int next = 0;//次に振り分ける判定点の番号
@@ -414,8 +418,8 @@ public class NoteManager : MonoBehaviour
                 checkpointTimes.Add(ExpectedTime(checkpointTicks[next++]));
             }
 
-            //終点ノーツを出すか。分岐の終点が親の中間につながる場合と、判定なしの中間は出さない
-            bool showEnd = isLast ? !endIsShared : !section.to.noJudge;
+            //終点ノーツを出すか。分岐の終点が親の中間につながる場合、なくした終点、判定なしの中間は出さない
+            bool showEnd = isLast ? !endHidden : !section.to.noJudge;
 
             GameObject obj = Instantiate(LongNotePrefab);
             LongNote longNote = obj.GetComponent<LongNote>();
@@ -423,7 +427,7 @@ public class NoteManager : MonoBehaviour
 
             longNote.Init(DisplayBar(startExpectedTime), DisplayBar(endExpectedTime), startExpectedTime, endExpectedTime,
                           section.from.lane, section.from.width, section.to.lane, section.to.width,
-                          i == 0 && !startIsShared, isLast, showEnd, checkpointTimes,
+                          i == 0 && !startHidden, isLast, showEnd, checkpointTimes,
                           LongNote.ParseCurve(section.curve));
 
             LongNotes.Add(longNote);
@@ -434,7 +438,8 @@ public class NoteManager : MonoBehaviour
     //slide全体の判定点のtick（始点のタップ判定は含めない）。始点・中間から一定間隔で置き、中間と終点にも置く
     //間隔は判定点ごとにその位置のBPMで決めるので、途中でBPMが変わると次の判定から間隔が変わる
     //判定なしの中間（noJudge）は判定点にせず、間隔も数え直さない（始点と終点の間の空間として扱う。エディタのgetSlideJudgePointsと同じ）
-    //includeEnd: 終点に判定点を置くか（分岐の終点が親の中間につながる場合はfalse）
+    //なくした始点（noJudge）は判定点にしないが、間隔はそこから数える（エディタのgetSlideJudgePointsと同じ）
+    //includeEnd: 終点に判定点を置くか（分岐の終点が親の中間につながる場合と、なくした終点はfalse）
     private List<float> SlideCheckpointTicks(List<SlideSection> sections, bool includeEnd)
     {
         var ticks = new List<float>();

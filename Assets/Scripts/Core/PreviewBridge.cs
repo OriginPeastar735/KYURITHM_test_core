@@ -19,7 +19,7 @@ using UnityEngine.Scripting;
 //指示が来るたびにPlayシーンを読み直して、最初からやり直す（前の譜面や判定を残さない）
 public class PreviewBridge : MonoBehaviour
 {
-    public const int ChartFormat = 1;//譜面形式の版。エディタの PREVIEW_CHART_FORMAT と合わせる（書き出すときに manifest.json に入れる）
+    public const int ChartFormat = 2;//譜面形式の版。エディタの PREVIEW_CHART_FORMAT と合わせる（書き出すときに manifest.json に入れる）
     const float PositionInterval = 0.1f;//エディタに今の位置を知らせる間隔（秒）
 
 #if UNITY_EDITOR
