@@ -36,7 +36,6 @@ public class LongNote : MonoBehaviour
     public int startWidth;//始点のレーン数
     public int endLane;//終点レーン
     public int endWidth;//終点のレーン数
-    public float bodyWidthRatio = 0.8f;//ノーツ幅に対する帯の幅の割合
 
     [Header("Curve")]
     public SlideCurve curve = SlideCurve.Linear;
@@ -66,8 +65,6 @@ public class LongNote : MonoBehaviour
 
     private LaneSurfaceShape startShape;//始点・終点ノーツを傾斜に沿わせて描画する
     private LaneSurfaceShape endShape;
-    private float frontOffset;//始点ノーツの中心から手前の面までの距離（手前の面が判定ラインに触れたときが判定のタイミング）
-    private float endFrontOffset;//終点（中間）ノーツの同じ距離。中間ノーツは細いので始点とは違う
 
     void Awake()
     {
@@ -124,8 +121,6 @@ public class LongNote : MonoBehaviour
             if (isLastSection) NoteManager.instance.ApplyNoteStyle(endShape, true);
             else NoteManager.instance.ApplyNoteStyle(endShape, false, NoteManager.instance.slideMidDepthRatio, true);
         }
-        if (startShape != null) frontOffset = startShape.Depth / 2f;
-        if (endShape != null) endFrontOffset = endShape.Depth / 2f;
 
         //直線なら1区間、曲線なら分割して帯を描く
         if (bodyMesh != null) SetupBodyMesh(curve == SlideCurve.Linear ? 1 : Mathf.Max(1, curveSegments));
@@ -208,12 +203,12 @@ public class LongNote : MonoBehaviour
         //帯の始点（押している間は判定ライン上）のレーン範囲
         GetLaneRangeAtProgress(t0, out float startLaneF, out float startWidthF);
 
-        //x,yと傾きはLaneSurfaceShapeが決めるので、ここではz位置だけを設定する
+        //x,yと傾きはLaneSurfaceShapeが決めるので、ここではz位置だけを設定する（ノーツの中心を帯の端に合わせる）
         //高さは判定ラインより上（LaneLayout.NoteHeight）
         //押している間は始点を消しているので更新しない（判定ライン上の小数のレーン位置で毎フレーム板を作り直さないように）
         if(StartNote != null && StartNote.gameObject.activeSelf)
         {
-            StartNote.localPosition = new Vector3(0, 0, startZ - frontOffset);
+            StartNote.localPosition = new Vector3(0, 0, startZ);
             startShape.SetRange(startLaneF, startWidthF, LaneLayout.NoteHeight);
         }
         if(EndNote != null)
@@ -222,7 +217,7 @@ public class LongNote : MonoBehaviour
             if (EndNote.gameObject.activeSelf != showEnd) EndNote.gameObject.SetActive(showEnd);
             if (showEnd)
             {
-                EndNote.localPosition = new Vector3(0, 0, endZ - endFrontOffset);
+                EndNote.localPosition = new Vector3(0, 0, endZ);
                 endShape.SetRange(endLane, endWidth, LaneLayout.NoteHeight);
             }
         }
@@ -293,10 +288,9 @@ public class LongNote : MonoBehaviour
             //zは時間に比例（一定速度でスクロール）、レーン位置は曲線に沿って変化する
             float z = Mathf.Min((presentBar - Mathf.Lerp(startBar, endBar, t)) * scrollSpeed, startZ);
             GetLaneRangeAtProgress(t, out float lane, out float width);
-            float center = lane + width / 2f;
-            float half = width * bodyWidthRatio / 2f;
-            float from = center - half;
-            float to = center + half;
+            //帯の幅はノーツの幅と同じ（エディタと同じ）。幅の割合で細くすると、幅の違う帯がつながる分岐の接続点で端がずれて段差になる
+            float from = lane;
+            float to = lane + width;
 
             //laneが大きいほどxは小さいので、x の小さい側（laneの大きい側）から並べる
             //折れ目が帯の外にある行では、Clampで端に重なり面積0の四角形になる

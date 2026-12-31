@@ -176,6 +176,7 @@ public static class PreviewTools
             //ゲームの版に書き出した日時を付ける（同じ版で書き出し直しても、エディタが「新しくなった」と分かるように）
             version = PlayerSettings.bundleVersion + "-" + DateTime.Now.ToString("yyyyMMddHHmm"),
             chartFormat = PreviewBridge.ChartFormat,
+            playbackSpeed = true,//再生速度を変えられる（エディタは、これが無い古いゲームでは速さのボタンを押せなくする）
             totalBytes,
             loaderUrl = Find(".loader.js"),
             dataUrl = Find(".data"),

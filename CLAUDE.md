@@ -40,6 +40,7 @@ Opening からチュートリアルを選ぶと Play（PlaySession.IsTutorial）
 - 筐体ごとの調整（画面の大きさ・位置、タイミング）は `DisplayFit` が `display_fit.json` に保存する。プレイヤーの「楽曲タイミング」（`PlaySession.SongOffsetMs`）はそれに足して使う
 - 設定項目を増やしたら `PlayPreset` の `Capture` / `Apply` と各プリセットにも足す
 - 譜面エディタのプレビュー（WebGL 版）は Play シーンだけを使う（`PlaySession.IsPreview`。譜面・楽曲・設定は `PreviewBridge` が受け取る）。プレビュー中はリザルトに進まず、ファイルにも保存しない。Play シーンで使うコードに、ファイルの読み書き・シリアル通信・スレッド・パソコンのフォントを足すときは、WebGL で動かないので `IsPreview` か `#if` で外す。書き出しはメニュー「KYURITHM → プレビュー → 書き出す」
+- プレビューでは再生速度が変わる（`MusicManager.Rate`）。`CurrentPlayTime` は曲の時刻のまま進み方だけが遅くなるので、実際の時間（音の遅れなど）を曲の時刻に足し引きするときは `Rate` を掛ける
 - 設定項目を増やしたら、エディタのプレビューの設定（`js/settings.js` の `getPreviewGameSettings`）と `PreviewBridge.ApplySettings` にも足す
 
 ### 入力と判定

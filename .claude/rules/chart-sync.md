@@ -18,7 +18,9 @@ paths:
 - スライドの判定点の位置（エディタの `JUDGE` コマンド = `formatSlideJudgeReport`）
 - BPM 変更の扱い（ノーツが来る秒だけが変わり、流れる速さは一定）
 - 拍子変更の扱い（線の位置から新しい小節が始まる。小節線の位置だけが変わる。エディタの `forEachBar` とゲームの `NoteManager.BarStartTicks`）
+- 小節番号の数え方（tick 0 の小節が 1。プレビューの小節線の両端に出す。エディタの `forEachBar` とゲームの `NoteManager.CreateBarLines`）
 - ノーツの見た目（色・太さ・角の丸み・縁。エディタの `NOTE_COLORS` / `NOTE_STYLE` とゲームのマテリアル・`NoteManager`）とノーツ音（エディタの `NOTE_VOICES` とゲームの `TapSound`）
+- ノーツの位置と帯の幅（ノーツは中心が時刻の位置。帯の幅はノーツの幅と同じ。エディタの `draw` とゲームの `Note` / `Hold` / `LongNote`）
 - プレビューのやりとり（エディタの `js/preview.js` の先頭の決まりと、ゲームの `PreviewBridge`。指示の JSON・設定の形・知らせの種類）。譜面の形を変えたら、エディタの `PREVIEW_CHART_FORMAT` とゲームの `PreviewBridge.ChartFormat` を一緒に上げる
 
 エディタを直すときは、そのリポジトリの `CLAUDE.md` に従う（push すると公開中のサイトが変わる）。このリポジトリにエディタのコピーを持ち込まない。

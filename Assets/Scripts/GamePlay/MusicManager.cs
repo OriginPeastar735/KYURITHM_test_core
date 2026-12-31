@@ -23,7 +23,7 @@ public class MusicManager : MonoBehaviour
     private double clockCorrection;//Stopwatchの経過時間をdspTimeに合わせるための補正(秒)
     private const double ClockFollowRate = 0.05;//1フレームでdspTimeとの差の何割を詰めるか（小さいほどなめらか）
     private const double ClockSnapSeconds = 0.05;//これ以上ずれたら一気に合わせる（処理落ちやウィンドウ操作で止まった場合など）
-    public float startDelay = 1.0f;//曲が始まるまでの待ち秒
+    public float startDelay = 1.0f;//曲が始まるまでの待ち秒（曲の時刻で数える）
     private float startPosition;//曲の何秒目から再生するか。普段は0（プレビューで途中から始めるときだけ変える）
     private bool isPlaying = false;
     private bool audioReady = true;//StreamingAssetsの音源を読み込み中はfalse
@@ -31,8 +31,13 @@ public class MusicManager : MonoBehaviour
     //曲を再生してよいか（音源の読み込みが終わっていて、楽曲紹介も終わっている。プレビューはエディタから指示が来てから）
     private bool CanStart => audioReady && !PlaySession.WaitingForIntro && (!PlaySession.IsPreview || PreviewBridge.Current != null);
 
-    //楽曲タイミングの調整(秒)。筐体の調整＋選曲画面の設定。+にするとノーツの到着と判定が遅れる（音が遅れて聞こえる環境向け）
-    private float TimingOffset => (DisplayFit.Current.songOffsetMs + PlaySession.SongOffsetMs) / 1000f;
+    //再生速度（1で普通の速さ）。プレビューでだけ変わる。曲の音の高さも一緒に変わる
+    //CurrentPlayTimeは曲の時刻なので、実際の1秒でRate秒ぶん進む
+    public float Rate { get; private set; } = 1f;
+
+    //楽曲タイミングの調整(曲の秒)。筐体の調整＋選曲画面の設定。+にするとノーツの到着と判定が遅れる（音が遅れて聞こえる環境向け）
+    //音の遅れは実際の時間で決まるので、再生速度を掛けて曲の時間に直す
+    private float TimingOffset => (DisplayFit.Current.songOffsetMs + PlaySession.SongOffsetMs) / 1000f * Rate;
 
     //曲を最後まで再生し終えたか（リザルトを出すタイミングに使う）
     //再生予約したdspTimeから曲の長さが過ぎたらtrue。音源が無い場合は曲の長さが分からないのでtrue（ノーツの終わりで判断する）
@@ -42,7 +47,7 @@ public class MusicManager : MonoBehaviour
         {
             if (!isPlaying) return false;
             if (audioSource.clip == null) return true;
-            return AudioSettings.dspTime >= dspStartTime + audioSource.clip.length - startPosition;
+            return AudioSettings.dspTime >= dspStartTime + (audioSource.clip.length - startPosition) / Rate;
         }
     }
 
@@ -52,11 +57,13 @@ public class MusicManager : MonoBehaviour
         {
             instance = this;
         }
+        if (PlaySession.IsPreview) Rate = PreviewBridge.PlaybackRate;
     }
 
     void Start()
     {
         audioSource = gameObject.GetComponent<AudioSource>();
+        audioSource.pitch = Rate;
         //チュートリアルでは曲を流さず、時計だけ進める。プレビューは代わりの曲を流さない（エディタの楽曲を使う）
         audioSource.clip = PlaySession.IsTutorial || PlaySession.IsPreview ? null : shiningStar;
         //再生前はノーツを曲が始まるstartDelay秒前の位置に置いておく
@@ -116,13 +123,13 @@ public class MusicManager : MonoBehaviour
     public float ToPlayTime(long timestamp)
     {
         if (paused) return CurrentPlayTime;//止めている間はいつ押しても今の時刻
-        return CurrentPlayTime + (float)((timestamp - frameTimestamp) / (double)Stopwatch.Frequency);
+        return CurrentPlayTime + (float)((timestamp - frameTimestamp) / (double)Stopwatch.Frequency) * Rate;
     }
 
     //ToPlayTimeの逆。曲の再生時間playTimeに当たるStopwatchの値（オートプレイで、ノーツのちょうどの時刻に押したことにするのに使う）
     public long ToTimestamp(float playTime)
     {
-        return frameTimestamp + (long)((playTime - CurrentPlayTime) * (double)Stopwatch.Frequency);
+        return frameTimestamp + (long)((playTime - CurrentPlayTime) / Rate * (double)Stopwatch.Frequency);
     }
 
     //曲の何秒目から再生するか（プレビューで途中から始めるとき。再生を始める前だけ）。マイナスなら、その分だけ曲の頭を遅らせる
@@ -173,12 +180,37 @@ public class MusicManager : MonoBehaviour
         else ScheduleAudio(AudioSettings.dspTime + ResumeMargin);
     }
 
+    //プレビューの再生速度を変える。流しているときは、今の位置から新しい速さで続ける
+    public void SetPreviewRate(float rate)
+    {
+        if (rate == Rate) return;
+        if (isPlaying)
+        {
+            //今の位置を新しい開始位置にして、時計をここから数え直す（止めている間は、止めた位置のまま）
+            long now = Stopwatch.GetTimestamp();
+            double elapsed = ((paused ? pauseTimestamp : now) - startTimestamp) / (double)Stopwatch.Frequency + clockCorrection;
+            startPosition += (float)(elapsed * Rate);
+            startTimestamp = pauseTimestamp = now;
+            dspStartTime = pauseDspTime = AudioSettings.dspTime;
+            clockCorrection = 0;
+        }
+        Rate = rate;
+        audioSource.pitch = rate;
+        if (!isPlaying) CurrentPlayTime = startPosition - startDelay - TimingOffset;
+        else if (!paused)
+        {
+            audioSource.Stop();
+            ScheduleAudio(AudioSettings.dspTime + ResumeMargin);
+        }
+    }
+
     private const double ResumeMargin = 0.1;//再開してから曲を鳴らすまでの余裕（秒）。予約が間に合うように
 
     void StartMusic()
     {
-        dspStartTime = AudioSettings.dspTime + startDelay;
-        startTimestamp = Stopwatch.GetTimestamp() + (long)(startDelay * Stopwatch.Frequency);
+        double delay = startDelay / Rate;//startDelayは曲の秒なので、実際に待つ秒に直す
+        dspStartTime = AudioSettings.dspTime + delay;
+        startTimestamp = Stopwatch.GetTimestamp() + (long)(delay * Stopwatch.Frequency);
         clockCorrection = 0;
         ScheduleAudio(dspStartTime);
         isPlaying = true;
@@ -189,7 +221,7 @@ public class MusicManager : MonoBehaviour
     void ScheduleAudio(double dspAt)
     {
         AudioClip clip = audioSource.clip;
-        float songTime = (float)(dspAt - dspStartTime) + startPosition;
+        float songTime = (float)((dspAt - dspStartTime) * Rate) + startPosition;
         if (clip == null || songTime >= clip.length) return;
         if (songTime > 0f)
         {
@@ -199,7 +231,7 @@ public class MusicManager : MonoBehaviour
         else
         {
             audioSource.time = 0f;
-            audioSource.PlayScheduled(dspAt - songTime);
+            audioSource.PlayScheduled(dspAt - songTime / Rate);
         }
     }
 
@@ -218,6 +250,6 @@ public class MusicManager : MonoBehaviour
         double elapsed = (frameTimestamp - startTimestamp) / (double)Stopwatch.Frequency;
         double error = (AudioSettings.dspTime - dspStartTime) - (elapsed + clockCorrection);
         clockCorrection += Math.Abs(error) > ClockSnapSeconds ? error : error * ClockFollowRate;
-        CurrentPlayTime = (float)(elapsed + clockCorrection) + startPosition - TimingOffset;
+        CurrentPlayTime = (float)((elapsed + clockCorrection) * Rate) + startPosition - TimingOffset;
     }
 }

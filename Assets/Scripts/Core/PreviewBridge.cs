@@ -9,7 +9,7 @@ using UnityEngine.Scripting;
 
 //譜面エディタのプレビュー（ゲームのWebGL版）とのやりとり
 //決まりはエディタの js/preview.js の先頭と合わせる（どちらかを変えたら、もう一方も直す）
-//  エディタ → ゲーム: SendMessage("PreviewBridge", "StartPreview", JSON) ／ "StopPreview" ／ "PausePreview" ／ "ResumePreview"（JSON以外は""）
+//  エディタ → ゲーム: SendMessage("PreviewBridge", "StartPreview", JSON) ／ "StopPreview" ／ "PausePreview" ／ "ResumePreview" ／ "SetPreviewSpeed"（"25"〜"100"。流したまま変える）。JSONと速さ以外は""
 //    JSON = { chart: 書き出しと同じ譜面, audioUrl: 楽曲のblob URL, audioName: 楽曲のファイル名, startTick, leadInTicks, settings }
 //    曲と小節線はstartTickのleadInTicks手前から流し、ノーツはstartTickより後ろだけ出す
 //  ゲーム → エディタ: window.kyurithmPreview.onEvent(type, json)（Plugins/WebGL/PreviewBridge.jslib）
@@ -28,6 +28,7 @@ public class PreviewBridge : MonoBehaviour
 
     public static PreviewRequest Current { get; private set; }//今遊んでいる指示。届くまでnull
     public static bool IsAuto => Current != null && Current.settings?.mode != "play";//オート（テストプレイ以外）
+    public static float PlaybackRate { get; private set; } = 1f;//再生速度（1で普通の速さ）。MusicManagerが使う
     public static List<LaneKey> KeyboardKeys { get; private set; }//テストプレイのキー。nullならInputManagerのいつものキー
 
     //テストプレイの1キー分（KeyCodeと受け持つレーン）
@@ -52,6 +53,7 @@ public class PreviewBridge : MonoBehaviour
         PlaySession.IsPreview = false;
         Current = null;
         KeyboardKeys = null;
+        PlaybackRate = 1f;
         if (!ShouldBoot(out string editorTest)) return;
 
         PlaySession.IsPreview = true;
@@ -127,6 +129,16 @@ public class PreviewBridge : MonoBehaviour
     public void PausePreview(string unused) => SetPaused(true);
     public void ResumePreview(string unused) => SetPaused(false);
 
+    //エディタから呼ばれる（SendMessage）。流したまま再生速度を変える
+    public void SetPreviewSpeed(string percent)
+    {
+        if (!int.TryParse(percent, out int value)) return;
+        PlaybackRate = ToRate(value);
+        if (MusicManager.instance != null) MusicManager.instance.SetPreviewRate(PlaybackRate);
+    }
+
+    static float ToRate(int percent) => Mathf.Clamp(percent, 25, 100) / 100f;
+
     static void SetPaused(bool pause)
     {
         if (MusicManager.instance != null) MusicManager.instance.SetPreviewPaused(pause);
@@ -183,7 +195,10 @@ public class PreviewBridge : MonoBehaviour
     {
         KeyboardKeys = null;
         retryKeyCode = KeyCode.None;
+        PlaybackRate = 1f;
         if (settings == null) return;
+
+        PlaybackRate = ToRate(settings.speedPercent);
 
         PlaySession.HiSpeed = Mathf.Clamp(settings.hiSpeed, 1f, 10f);
         PlaySession.SongOffsetMs = settings.songOffsetMs;
@@ -297,6 +312,7 @@ public class PreviewRequest
 public class PreviewSettings
 {
     public string mode = "auto";//"auto" | "play"
+    public int speedPercent = 100;//再生速度(%)
     public float hiSpeed = 5f;
     public int songOffsetMs;
     public int judgeOffsetMs;

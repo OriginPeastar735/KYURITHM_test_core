@@ -16,7 +16,6 @@ public class Hold : MonoBehaviour
     public float centerLane; //ノーツ中心のレーン位置（エフェクトの位置などで使用）
     private float presentBar;//楽曲の現在の小節位置
     public bool judged = false;//判定済みか（判定済みのノーツはDeleteで消すので参照していない）
-    private float frontOffset;//ノーツの中心から手前の面までの距離
 
     public void Init(float noteBar, float expectedTime, int lane, int width)
     {
@@ -33,7 +32,6 @@ public class Hold : MonoBehaviour
         LaneSurfaceShape shape = gameObject.AddComponent<LaneSurfaceShape>();
         NoteManager.instance.ApplyNoteStyle(shape, true, NoteManager.instance.holdDepthRatio);//角を丸め、縁と中心の線を付ける
         shape.SetRange(lane, width, LaneLayout.HoldNoteHeight);
-        frontOffset = shape.Depth / 2f;
 
         //自身はz方向に動かすだけなので原点に置く
         transform.localPosition = Vector3.zero;
@@ -51,7 +49,7 @@ public class Hold : MonoBehaviour
 
         //ノーツ自身のローカル座標を指定（浮かせる高さはInitでLaneSurfaceShapeに渡している）
         Vector3 local = transform.localPosition;
-        local.z = z - frontOffset;//手前の面が判定ラインに触れたときが判定のタイミング
+        local.z = z;//ノーツの中心が判定ラインに重なったときが判定のタイミング（小節線・スライドの帯と同じ合わせ方）
         transform.localPosition = local;
 
         //壁より遠いノーツは表示しない（zは判定前はマイナスなので、-VisibleLengthより小さければ奥）

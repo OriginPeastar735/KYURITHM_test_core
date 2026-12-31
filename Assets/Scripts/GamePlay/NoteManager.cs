@@ -74,7 +74,12 @@ public class NoteManager : MonoBehaviour
     {
         public GameObject obj;
         public float bar;//流す位置（DisplayBarの小節数）
+        public int number;//小節番号（1から。曲の前の小節線は0）
     }
+
+    [System.NonSerialized] public BarNumberDisplay barNumbers;//小節番号の表示（プレビューのときだけGameManagerが作る）
+    private int currentBarNumber;//判定ラインを最後に過ぎた小節線の番号
+    private readonly List<(int number, float z)> comingBars = new List<(int number, float z)>();
 
     public List<Note> notes = new List<Note>();
     public List<Hold> holds = new List<Hold>();
@@ -545,6 +550,7 @@ public class NoteManager : MonoBehaviour
     {
         foreach (BarLine line in barLines) Destroy(line.obj);
         barLines.Clear();
+        currentBarNumber = 0;
 
         float lastTick = 0f;
         foreach (var note in chartNotes)
@@ -562,8 +568,9 @@ public class NoteManager : MonoBehaviour
         if (barLineMaterial == null) return;
         if (barLineMesh == null) barLineMesh = CreateBarLineMesh();
 
-        for (int i = LeadInBars; i >= 1; i--) AddBarLine(DisplayBar(-i * barMillis));
-        foreach (float tick in BarStartTicks(chartNotes, lastTick)) AddBarLine(DisplayBar(ExpectedTime(tick)));
+        for (int i = LeadInBars; i >= 1; i--) AddBarLine(DisplayBar(-i * barMillis), 0);
+        int number = 0;
+        foreach (float tick in BarStartTicks(chartNotes, lastTick)) AddBarLine(DisplayBar(ExpectedTime(tick)), ++number);
         //offsetが1小節より大きくマイナスだと、曲の前の小節線より譜面の小節線の方が早くなるので並べ直す（UpdateBarLinesは時刻順が前提）
         barLines.Sort((a, b) => a.bar.CompareTo(b.bar));
     }
@@ -593,7 +600,8 @@ public class NoteManager : MonoBehaviour
     }
 
     //bar: 流す位置（DisplayBarの小節数）
-    private void AddBarLine(float bar)
+    //number: 小節番号（曲の前の小節線は0）
+    private void AddBarLine(float bar, int number)
     {
         var obj = new GameObject("BarLine", typeof(MeshFilter), typeof(MeshRenderer));
         obj.GetComponent<MeshFilter>().sharedMesh = barLineMesh;
@@ -602,7 +610,7 @@ public class NoteManager : MonoBehaviour
         rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         rend.receiveShadows = false;
         obj.SetActive(false);//壁より手前に来たら出す
-        barLines.Add(new BarLine { obj = obj, bar = bar });
+        barLines.Add(new BarLine { obj = obj, bar = bar, number = number });
     }
 
     //判定ラインを過ぎた小節線は消し、壁より手前のものを動かす（時刻順なので、壁より奥のものが来たら打ち切る）
@@ -610,15 +618,20 @@ public class NoteManager : MonoBehaviour
     {
         while (barLines.Count > 0 && barLines[0].bar < presentBar)
         {
+            if (barLines[0].number > 0) currentBarNumber = barLines[0].number;
             Destroy(barLines[0].obj);
             barLines.RemoveAt(0);
         }
+        comingBars.Clear();
         foreach (BarLine line in barLines)
         {
             if (line.bar > farBar) break;
             if (!line.obj.activeSelf) line.obj.SetActive(true);
-            line.obj.transform.localPosition = new Vector3(0f, 0f, (presentBar - line.bar) * scrollSpeed);
+            float z = (presentBar - line.bar) * scrollSpeed;
+            line.obj.transform.localPosition = new Vector3(0f, 0f, z);
+            if (line.number > 0) comingBars.Add((line.number, z));
         }
+        if (barNumbers != null) barNumbers.Show(currentBarNumber, comingBars);
     }
 
     //左の傾斜・水平・右の傾斜の3区間を横切る細い板（z=0が線の真ん中）。面に沿わせて浮かせる

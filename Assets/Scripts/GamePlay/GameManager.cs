@@ -90,6 +90,7 @@ public class GameManager : MonoBehaviour
         if (PlaySession.IsPreview)
         {
             FitScreenCanvasesToWindow();
+            NoteManager.instance.barNumbers = BarNumberDisplay.Create(ComboText.font);//どこを流しているか分かるよう、小節線の両端に番号を出す
             ScoreText.gameObject.SetActive(false);//途中から始めるとスコアの基準が変わるので出さない
         }
     }

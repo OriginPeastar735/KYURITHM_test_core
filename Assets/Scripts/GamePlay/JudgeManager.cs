@@ -59,7 +59,8 @@ public class JudgeManager : MonoBehaviour
     //入力を受け付ける一番外側の範囲（秒）。これを過ぎたノーツは見逃しMISSになる
     private float MissWindow => missMs / 1000f;
     //判定タイミングの調整(秒)。筐体の調整＋選曲画面の設定。押した時刻と判定する時刻をこれだけ早めて扱うので、+にすると遅めに押してちょうどになる
-    public static float JudgeOffset => (DisplayFit.Current.judgeOffsetMs + PlaySession.JudgeOffsetMs) / 1000f;
+    //実際の時間のずれなので、プレビューの再生速度を掛けて曲の時間に直す
+    public static float JudgeOffset => (DisplayFit.Current.judgeOffsetMs + PlaySession.JudgeOffsetMs) / 1000f * (MusicManager.instance != null ? MusicManager.instance.Rate : 1f);
 
     //このフレームで既に判定に使った入力。1回の入力で複数ノーツを取らないようにする
     private readonly bool[] consumed = new bool[InputManager.LaneCount];
